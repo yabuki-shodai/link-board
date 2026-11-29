@@ -16,11 +16,11 @@ export function deleteCategory(data: AppData, id: string): AppData {
   const now = new Date().toISOString();
   return { ...data, categories: data.categories.filter((c) => c.id !== id), settings: { ...data.settings, collapsedCategoryIds: data.settings.collapsedCategoryIds.filter((value) => value !== id) }, bookmarks: data.bookmarks.map((b) => b.categoryId === id ? { ...b, categoryId: null, updatedAt: now } : b) };
 }
-export function mergeImport(current: AppData, incoming: AppData, mode: "append" | "replace"): { data: AppData; skipped: number; added: number } {
+export function mergeImport(current: AppData, incoming: AppData, mode: "append" | "replace", options: { uncategorized?: boolean } = {}): { data: AppData; skipped: number; added: number } {
   const base = mode === "replace" ? { ...emptyData(), settings: incoming.settings } : current;
   const categories = sorted(base.categories);
   const categoryMap = new Map<string, string>();
-  for (const category of sorted(incoming.categories)) {
+  for (const category of options.uncategorized ? [] : sorted(incoming.categories)) {
     let match = categories.find((c) => c.name.toLocaleLowerCase() === category.name.toLocaleLowerCase());
     if (!match) {
       match = { ...category, id: crypto.randomUUID(), order: categories.length };
@@ -34,7 +34,7 @@ export function mergeImport(current: AppData, incoming: AppData, mode: "append" 
   let added = 0;
   for (const bookmark of sorted(incoming.bookmarks)) {
     if (urls.has(bookmark.url)) { skipped++; continue; }
-    bookmarks.push({ ...bookmark, id: crypto.randomUUID(), categoryId: bookmark.categoryId === null ? null : categoryMap.get(bookmark.categoryId) ?? null, order: bookmarks.length });
+    bookmarks.push({ ...bookmark, id: crypto.randomUUID(), categoryId: options.uncategorized || bookmark.categoryId === null ? null : categoryMap.get(bookmark.categoryId) ?? null, order: bookmarks.length });
     urls.add(bookmark.url);
     added++;
   }

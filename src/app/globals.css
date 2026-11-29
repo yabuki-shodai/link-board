@@ -90,7 +90,7 @@ h1, h2, h3, p { margin: 0; }
 .nav-item { display: flex; width: 100%; align-items: center; gap: 11px; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: .875rem; padding: 10px 12px; text-align: left; min-height: 43px; }
 .nav-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .nav-item svg { flex-shrink: 0; }
-.nav-item small { flex-shrink: 0; margin-left: auto; font-size: .75rem; min-width: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.nav-item small { margin-left: auto; }
 .nav-item:hover { background: var(--surface-hover); color: var(--foreground); }
 .nav-item.selected { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .category-heading { margin-top: 29px; display: flex; align-items: center; justify-content: space-between; padding-right: 2px; margin-bottom: 8px; }
@@ -243,7 +243,7 @@ h1 { font-size: 1.375rem; font-weight: 650; letter-spacing: -.04em; overflow-wra
 .content-actions select { max-width: 100%; font-size: .875rem; }
 .section-title { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
 .section-heading h2 { font-size: 1rem; }
-.section-heading h2 small { font-size: .75rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.section-heading h2 small { margin-left: 2px; }
 .section-collapse { display: flex; gap: 7px; align-items: center; border: 0; padding: 3px 0; background: none; text-align: left; min-width: 0; }
 .section-collapse svg { flex-shrink: 0; }
 .section-collapse span { overflow-wrap: anywhere; }
@@ -350,3 +350,35 @@ h1 { font-size: 1.375rem; font-weight: 650; letter-spacing: -.04em; overflow-wra
 .section-heading > .icon-button:hover, .section-heading > .icon-button:focus-visible { opacity: 1; }
 .inline-category-edit { margin-left: auto; }
 @media (min-width: 801px) { .content-heading { min-height: 56px; } }
+
+.selection-toggle { margin-left: auto; }
+.selection-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.selection-mode .main-content { padding-bottom: 200px; }
+.is-selectable .drag-handle { display: none; }
+.bookmark-card.is-checked { border-color: var(--accent); background: var(--accent-soft); }
+.bookmark-card .bookmark-selection { padding: 14px 18px; cursor: pointer; }
+.bookmark-selection .bookmark-text { flex: 1; }
+.bookmark-selection .bookmark-title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.bookmark-selection input { width: 18px; height: 18px; }
+.bulk-actions { position: fixed; z-index: 40; left: calc(50% + 118px); transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); width: min(760px, calc(100% - 292px)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.bulk-actions > p { font-size: .875rem; white-space: nowrap; }
+.bulk-action-buttons { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bulk-action-buttons select { width: 200px; max-width: 100%; font-size: .875rem; }
+.bulk-action-buttons .button { border-radius: 7px; }
+.sidebar-collapsed .bulk-actions { left: 50%; width: min(760px, calc(100% - 40px)); }
+.selection-mode .toast { bottom: calc(116px + env(safe-area-inset-bottom)); }
+@media (max-width: 1100px) and (min-width: 801px) {
+  .bulk-actions { left: calc(50% + 108px); width: calc(100% - 260px); }
+}
+@media (max-width: 800px) {
+  .bulk-actions, .sidebar-collapsed .bulk-actions { left: 50%; width: calc(100% - 32px); padding: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .bulk-action-buttons { width: 100%; }
+  .bulk-action-buttons select { flex: 1; width: 0; }
+  .selection-mode .toast { bottom: calc(156px + env(safe-area-inset-bottom)); }
+  .selection-toggle { min-height: 42px; }
+}
+
+.count-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 26px; min-height: 22px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: middle; }
+.nav-item.selected .count-badge { background: var(--surface); }
+.content-count { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.bulk-actions > p .count-badge { margin-right: 5px; }

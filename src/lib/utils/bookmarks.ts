@@ -30,3 +30,24 @@ export function restoreBookmark(data: AppData, bookmark: Bookmark): AppData {
   const categoryId = data.categories.some((c) => c.id === bookmark.categoryId) ? bookmark.categoryId : null;
   return { ...data, bookmarks: [...data.bookmarks, { ...bookmark, categoryId }] };
 }
+
+export function deleteBookmarks(data: AppData, ids: ReadonlySet<string>): AppData {
+  return { ...data, bookmarks: data.bookmarks.filter((bookmark) => !ids.has(bookmark.id)) };
+}
+export function moveBookmarksToCategory(data: AppData, ids: ReadonlySet<string>, categoryId: string | null): AppData {
+  if (categoryId !== null && !data.categories.some((category) => category.id === categoryId)) return data;
+  const updatedAt = new Date().toISOString();
+  return { ...data, bookmarks: data.bookmarks.map((bookmark) => ids.has(bookmark.id) && bookmark.categoryId !== categoryId ? { ...bookmark, categoryId, updatedAt } : bookmark) };
+}
+export function restoreBookmarks(data: AppData, removed: Bookmark[]): AppData {
+  const ids = new Set(data.bookmarks.map((bookmark) => bookmark.id));
+  const urls = new Set(data.bookmarks.map((bookmark) => bookmark.url));
+  const categories = new Set(data.categories.map((category) => category.id));
+  const restored: Bookmark[] = [];
+  for (const bookmark of removed) {
+    if (ids.has(bookmark.id) || urls.has(bookmark.url)) continue;
+    restored.push({ ...bookmark, categoryId: bookmark.categoryId !== null && categories.has(bookmark.categoryId) ? bookmark.categoryId : null });
+    ids.add(bookmark.id); urls.add(bookmark.url);
+  }
+  return restored.length ? { ...data, bookmarks: [...data.bookmarks, ...restored] } : data;
+}

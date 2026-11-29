@@ -22,6 +22,7 @@ export function ImportDialog({ data, onReplace, onConfirm, onNotice, onClose }: 
   }
   const [result, setResult] = useState("");
   const [mode, setMode] = useState<"append" | "replace">("append");
+  const [uncategorized, setUncategorized] = useState(false);
   const [imported, setImported] = useState<AppData | null>(null);
   const [adjustments, setAdjustments] = useState({ skippedUnsupported: 0, shortenedTitles: 0 });
   const [filename, setFilename] = useState("");
@@ -49,7 +50,7 @@ export function ImportDialog({ data, onReplace, onConfirm, onNotice, onClose }: 
   function applyImport(): boolean {
     if (!imported) return false;
     try {
-      const result = mergeImport(data, imported, mode);
+      const result = mergeImport(data, imported, mode, { uncategorized });
       if (!onReplace(result.data, mode === "replace")) { setError("保存できませんでした。既存データは変更していません。"); return false; }
       setImported(null); setFilename(""); setError("");
       const message = `${result.added}件を取り込みました。重複する${result.skipped}件はスキップしました。`;
@@ -61,7 +62,7 @@ export function ImportDialog({ data, onReplace, onConfirm, onNotice, onClose }: 
   const preview = imported ? mergePreview() : null;
   function mergePreview() {
     try {
-      const { added, skipped } = mergeImport(data, imported!, mode);
+      const { added, skipped } = mergeImport(data, imported!, mode, { uncategorized });
       return { added, skipped };
     } catch { return null; }
   }
@@ -93,10 +94,11 @@ export function ImportDialog({ data, onReplace, onConfirm, onNotice, onClose }: 
         </>}
         {!result && step === 2 && imported && <>
           <p className="muted text-sm">取り込む内容はこちらです。よければ、下のボタンで追加しましょう。</p>
-          <div className="import-preview"><strong>{filename}</strong><p>{imported.bookmarks.length}件のサイト・{imported.categories.length}件のカテゴリ</p><p>{preview ? `${preview.added}件を追加 / 重複${preview.skipped}件をスキップ` : "データの上限を超えています。別のファイルや取り込み方法を選んでください。"}</p>{adjustmentNotice}</div>
+          <div className="import-preview"><strong>{filename}</strong><p>{imported.bookmarks.length}件のサイト・{uncategorized ? 0 : imported.categories.length}件のカテゴリ</p><p>{preview ? `${preview.added}件を追加 / 重複${preview.skipped}件をスキップ` : "データの上限を超えています。別のファイルや取り込み方法を選んでください。"}</p>{adjustmentNotice}</div>
           <fieldset className="import-modes"><legend>取り込み方法</legend><label><input type="radio" name="import-mode" checked={mode === "append"} onChange={() => setMode("append")} />既存データに追加</label><label><input type="radio" name="import-mode" checked={mode === "replace"} onChange={() => setMode("replace")} />すべて上書き</label></fieldset>
           <p className="setting-help">{mode === "append" ? "登録済みのサイトと設定を残して追加します。同じURLはスキップします。" : "現在のサイト・カテゴリ・設定を置き換えます。必要な場合は、設定の「データ管理」から先にバックアップを保存してください。"}</p>
-          <p className="setting-help">サイトが入っている一番下のフォルダ名をカテゴリにします。同じ名前のカテゴリはまとめます。</p>
+          <label className="check-line"><input type="checkbox" checked={uncategorized} onChange={(event) => setUncategorized(event.target.checked)} /><span>すべて未分類で取り込む</span></label>
+          <p className="setting-help">{uncategorized ? "元のカテゴリやフォルダは使わず、サイトを未分類に登録します。カテゴリは新しく作りません。" : "サイトが入っている一番下のフォルダ名をカテゴリにします。同じ名前のカテゴリはまとめます。"}</p>
         </>}
         {result && <p className="import-result" role="status"><Check size={20} />{result}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}

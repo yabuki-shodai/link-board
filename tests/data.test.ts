@@ -2,7 +2,7 @@ import { faviconCandidates, canSendHostnameToGoogle, faviconHasFailed, markFavic
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { appDataSchema, emptyData, urlSchema, MAX_FILE_SIZE, type AppData } from "../src/lib/validation/data";
-import { completeUrl, searchBookmarks, recentSites, frequentSites, recordAccess, moveBookmark, restoreBookmark } from "../src/lib/utils/bookmarks";
+import { completeUrl, searchBookmarks, recentSites, frequentSites, recordAccess, moveBookmark, restoreBookmark, deleteBookmarks, moveBookmarksToCategory, restoreBookmarks } from "../src/lib/utils/bookmarks";
 import { deleteCategory, mergeImport, parseImport, parseImportWithReport, reorder } from "../src/lib/utils/data";
 import { loadData, saveData, STORAGE_KEY } from "../src/lib/storage";
 
@@ -85,6 +85,35 @@ describe("インポートと整理", () => {
     assert.equal(result.data.categories.length, 1); assert.equal(result.data.bookmarks.length, 2);
     assert.equal(result.data.bookmarks[1].categoryId, current.categories[0].id);
     assert.equal(current.bookmarks.length, 1);
+  });
+  it("未分類で追加すると元のカテゴリを作らず、既存カテゴリと設定を保持", () => {
+    const current = fixture();
+    const incoming = fixture();
+    incoming.bookmarks[0].url = "https://example.org/";
+    incoming.categories[0].name = "取り込み元";
+    const before = JSON.stringify(incoming);
+    const result = mergeImport(current, incoming, "append", { uncategorized: true });
+    assert.equal(result.added, 1);
+    assert.deepEqual(result.data.categories, current.categories);
+    assert.deepEqual(result.data.settings, current.settings);
+    assert.equal(result.data.bookmarks[0].categoryId, current.bookmarks[0].categoryId);
+    assert.equal(result.data.bookmarks[1].categoryId, null);
+    assert.equal(JSON.stringify(incoming), before);
+    assert.equal(mergeImport(current, incoming, "append").data.categories.length, 2);
+  });
+  it("未分類で上書きするとカテゴリを作らず、重複除外とバックアップ設定を維持", () => {
+    const current = fixture(); const incoming = fixture();
+    incoming.settings.theme = "dark";
+    incoming.settings.collapsedCategoryIds = [incoming.categories[0].id, "uncategorized"];
+    incoming.bookmarks.push({ ...incoming.bookmarks[0], id: crypto.randomUUID(), order: 1 });
+    const result = mergeImport(current, parseImport(JSON.stringify(incoming), "json"), "replace", { uncategorized: true });
+    assert.deepEqual(result.data.categories, []);
+    assert.equal(result.data.bookmarks.length, 1);
+    assert.equal(result.data.bookmarks[0].categoryId, null);
+    assert.equal(result.added, 1); assert.equal(result.skipped, 1);
+    assert.equal(result.data.settings.theme, "dark");
+    assert.deepEqual(result.data.settings.collapsedCategoryIds, ["uncategorized"]);
+    assert.equal(saveData(new MemoryStorage(), result.data), null);
   });
   it("上書き時は既存データを取り除き、設定を復元", () => {
     const current = fixture(); const incoming = fixture(); incoming.bookmarks[0].url = "https://example.org/"; incoming.settings.theme = "dark";
@@ -291,5 +320,52 @@ describe("ファビコンの候補とプライバシー", () => {
     assert.equal(imported.settings.showFavicons, false); assert.equal(imported.settings.useGoogleFavicons, false);
     const enabled = { ...original, settings: { ...original.settings, useGoogleFavicons: true } };
     assert.equal(parseImport(JSON.stringify(enabled), "json").settings.useGoogleFavicons, true);
+  });
+});
+
+describe("サイトの一括操作", () => {
+  function bulkFixture() {
+    const data = fixture();
+    const first = data.bookmarks[0];
+    data.bookmarks.push(...[1, 2].map((index) => ({ ...first, id: crypto.randomUUID(), title: `サイト${index}`, url: `https://example.org/${index}`, order: index, memo: `メモ${index}`, accessCount: index })));
+    return data;
+  }
+  it("選択したサイトだけを削除し、登録情報を保って復元", () => {
+    const data = bulkFixture();
+    const before = JSON.stringify(data);
+    const removed = [data.bookmarks[0], data.bookmarks[2]];
+    const result = deleteBookmarks(data, new Set(removed.map((bookmark) => bookmark.id)));
+    assert.deepEqual(result.bookmarks, [data.bookmarks[1]]);
+    const restored = restoreBookmarks(result, removed);
+    assert.deepEqual([...restored.bookmarks].sort((a, b) => a.order - b.order), data.bookmarks);
+    assert.deepEqual(restored.categories, data.categories);
+    assert.deepEqual(restored.settings, data.settings);
+    assert.equal(JSON.stringify(data), before);
+    const storage = new MemoryStorage();
+    assert.equal(saveData(storage, restored), null);
+  });
+  it("選択したサイトだけを移動し、未分類にも移せる", () => {
+    const data = bulkFixture();
+    const ids = new Set([data.bookmarks[0].id, data.bookmarks[2].id]);
+    const moved = moveBookmarksToCategory(data, ids, null);
+    assert.deepEqual(moved.bookmarks.map((bookmark) => bookmark.categoryId), [null, data.categories[0].id, null]);
+    assert.deepEqual(moved.bookmarks[1], data.bookmarks[1]);
+    assert.equal(moved.bookmarks[0].memo, data.bookmarks[0].memo);
+    assert.equal(moved.bookmarks[2].accessCount, data.bookmarks[2].accessCount);
+    assert.deepEqual(moveBookmarksToCategory(moved, ids, data.categories[0].id).bookmarks.map((bookmark) => bookmark.categoryId), data.bookmarks.map((bookmark) => bookmark.categoryId));
+    assert.equal(moveBookmarksToCategory(data, ids, "missing"), data);
+  });
+  it("復元時に新しい登録を残し、重複を避け、削除済みカテゴリは未分類に戻す", () => {
+    const data = bulkFixture();
+    const removed = data.bookmarks;
+    const replacement = { ...removed[0], id: crypto.randomUUID(), title: "再登録したサイト" };
+    const current = { ...data, categories: [], bookmarks: [{ ...removed[1], categoryId: null }, { ...replacement, categoryId: null }] };
+    const restored = restoreBookmarks(current, [...removed, removed[2]]);
+    assert.equal(restored.bookmarks.length, 3);
+    assert.deepEqual(restored.bookmarks.slice(0, 2), current.bookmarks);
+    assert.equal(restored.bookmarks[2].id, removed[2].id);
+    assert.equal(restored.bookmarks[2].categoryId, null);
+    assert.equal(restoreBookmarks(restored, removed), restored);
+    assert.equal(saveData(new MemoryStorage(), restored), null);
   });
 });
