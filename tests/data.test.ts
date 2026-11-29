@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { appDataSchema, emptyData, urlSchema, MAX_FILE_SIZE, type AppData } from "../src/lib/validation/data";
 import { completeUrl, searchBookmarks, recentSites, frequentSites, recordAccess, moveBookmark, restoreBookmark } from "../src/lib/utils/bookmarks";
-import { deleteCategory, mergeImport, parseImport, reorder } from "../src/lib/utils/data";
+import { deleteCategory, mergeImport, parseImport, parseImportWithReport, reorder } from "../src/lib/utils/data";
 import { loadData, saveData, STORAGE_KEY } from "../src/lib/storage";
 
 function fixture(): AppData {
@@ -46,6 +46,15 @@ describe("保存領域", () => {
     const storage = new MemoryStorage();
     assert.deepEqual(loadData(storage), { data: emptyData(), error: null });
     assert.equal(storage.writes, 0);
+    assert.equal(loadData(storage).data.settings.theme, "light");
+  });
+  it("保存済みのテーマを初期テーマで上書きしない", () => {
+    for (const theme of ["light", "dark", "system"] as const) {
+      const storage = new MemoryStorage(); const data = fixture();
+      data.settings.theme = theme;
+      assert.equal(saveData(storage, data), null);
+      assert.equal(loadData(storage).data.settings.theme, theme);
+    }
   });
   it("保存・読込で全項目を維持", () => {
     const storage = new MemoryStorage(); const data = fixture();
@@ -85,9 +94,40 @@ describe("インポートと整理", () => {
   it("HTMLのフォルダ階層と文字参照を読み込み、重複URLをスキップ", () => {
     const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>仕事</H3><DL><DT><H3>開発</H3><DL><DT><A HREF="https://example.com/?a=1&amp;b=2">開発 &amp; Docs</A><DT><A HREF="https://example.com/?a=1&amp;b=2">重複</A></DL></DL><DT><A HREF="https://example.org/">未分類</A></DL>';
     const parsed = parseImport(html, "html");
-    assert.equal(parsed.categories[1].name, "仕事 / 開発");
+    assert.equal(parsed.categories[1].name, "開発");
     assert.equal(parsed.bookmarks[0].title, "開発 & Docs"); assert.equal(parsed.bookmarks[0].url, "https://example.com/?a=1&b=2"); assert.equal(parsed.bookmarks[2].categoryId, null);
     assert.equal(mergeImport(emptyData(), parsed, "append").skipped, 1);
+  });
+  it("末端フォルダ名で分類し、同名カテゴリを統合して親の直下も保持", () => {
+    const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><H3>仕事</H3><DL><A HREF="https://example.com/parent">親の直下</A><H3>開発</H3><DL><H3>参考</H3><DL><A HREF="https://example.com/work">仕事の参考</A></DL><A HREF="https://example.com/development">開発の直下</A></DL><A HREF="https://example.com/parent-after">親に戻る</A></DL><H3>個人</H3><DL><H3>参考</H3><DL><A HREF="https://example.com/personal">個人の参考</A></DL></DL><A HREF="https://example.com/root">未分類</A></DL>';
+    const parsed = parseImport(html, "html");
+    assert.deepEqual(parsed.categories.map((category) => category.name), ["仕事", "開発", "参考", "個人"]);
+    const categoryNames = parsed.bookmarks.map((bookmark) => parsed.categories.find((category) => category.id === bookmark.categoryId)?.name ?? null);
+    assert.deepEqual(categoryNames, ["仕事", "参考", "開発", "仕事", "参考", null]);
+    assert.equal(parsed.bookmarks[1].categoryId, parsed.bookmarks[4].categoryId);
+  });
+  it("未対応URLだけを除外し、長いサイト名の原文と件数を保持", () => {
+    const longTitle = "長い名前".repeat(75);
+    const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><H3>仕事</H3><DL><DT><A HREF="data:text/html,test">未対応</A><DT><A HREF="javascript:alert(1)">未対応</A><DT><A HREF="file:///tmp/test">未対応</A><DT><A HREF="https://user:password@example.com/">認証情報</A><DT><A>URLなし</A><DT><A HREF="https://example.com/">${longTitle}</A><DT><A HREF="http://example.org/">通常</A></DL></DL>`;
+    const report = parseImportWithReport(html, "html");
+    assert.equal(report.skippedUnsupported, 5);
+    assert.equal(report.shortenedTitles, 1);
+    assert.equal(report.data.bookmarks.length, 2);
+    assert.equal(report.data.bookmarks[0].title, longTitle.slice(0, 200));
+    assert.equal(report.data.bookmarks[0].memo, `元のサイト名：${longTitle}`);
+    assert.equal(report.data.bookmarks[0].categoryId, report.data.categories[0].id);
+    assert.equal(report.data.bookmarks[1].memo, "");
+    const merged = mergeImport(emptyData(), report.data, "append");
+    const storage = new MemoryStorage();
+    assert.equal(saveData(storage, merged.data), null);
+    assert.equal(loadData(storage).data.bookmarks[0].memo, `元のサイト名：${longTitle}`);
+    assert.equal(parseImportWithReport(JSON.stringify(merged.data), "json").skippedUnsupported, 0);
+  });
+  it("HTMLで短縮位置に絵文字があっても文字を壊さない", () => {
+    const title = "a".repeat(199) + "😀末尾";
+    const report = parseImportWithReport(`<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><A HREF="https://example.com/">${title}</A></DL>`, "html");
+    assert.equal(report.data.bookmarks[0].title, "a".repeat(199));
+    assert.equal(report.data.bookmarks[0].memo, `元のサイト名：${title}`);
   });
   it("不正JSON、危険なHTML内URL、形式違い、サイズ超過を拒否し元データを保護", () => {
     const current = fixture(); const snapshot = JSON.stringify(current);

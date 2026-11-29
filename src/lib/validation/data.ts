@@ -76,5 +76,5 @@ export type Category = AppData["categories"][number];
 export type Settings = AppData["settings"];
 export type BookmarkInput = z.infer<typeof bookmarkInputSchema>;
 export function emptyData(): AppData {
-  return { version: DATA_VERSION, bookmarks: [], categories: [], settings: settingsSchema.parse({ theme: "system", viewMode: "grid", openInNewTab: true, showFavicons: true }) };
+  return { version: DATA_VERSION, bookmarks: [], categories: [], settings: settingsSchema.parse({ theme: "light", viewMode: "grid", openInNewTab: true, showFavicons: true }) };
 }
