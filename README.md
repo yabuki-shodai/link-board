@@ -1,36 +1,142 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LinkBoard
 
-## Getting Started
+よく使うWebサイトを登録・分類し、素早く開くためのブックマークランチャーです。日本語UI、ライト／ダーク／システムテーマ、PCとスマートフォンに対応します。
 
-First, run the development server:
+バックエンド、認証、データベース、環境変数、APIキーは不要です。Next.jsのStatic Exportで生成した`out/`だけで動作します。初回アクセス時のサイト・カテゴリは空です。
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+## 機能
+
+- サイトの登録・編集・削除、10秒間の削除取り消し、ピン留め、URLコピー
+- URL貼り付けからの登録、HTTPS補完、ホスト名からサイト名を提案、重複URLの拒否
+- カテゴリ作成・名前変更・削除・並び替え・件数表示・絞り込み
+- カテゴリの展開／折りたたみと状態保存、カテゴリ内の追加カード
+- ドラッグによるサイトの並び替えとカテゴリ移動（操作メニューでの代替操作も可能）
+- サイト名・URL・ドメイン・カテゴリ名・メモのリアルタイム検索
+- グリッド／リスト、カード3サイズ、サイドバー表示設定、モバイルのドロワー
+- 最近使ったサイト・よく使うサイトと表示件数設定、記録停止、履歴・回数の個別初期化
+- 登録先への直接取得と任意のGoogleフォールバックによるファビコン表示、カスタム画像アイコン
+- JSONバックアップの入出力、Chrome等のNetscape Bookmark HTMLのインポート
+- 取り込み内容のプレビュー、追加／上書き選択、重複URLのスキップ
+- 保存エラー通知と壊れた保存データの保護、元の保存データのダウンロード
+
+カテゴリを削除しても所属サイトは削除せず、未分類に移します。通常時はサイトへのアクセスを優先し、編集操作はメニュー内に配置しています。
+
+## 技術スタック
+
+- Next.js 16 App Router / React 19 / TypeScript strict
+- Tailwind CSS 4 / Lucide React / Zod / dnd-kit
+- localStorage / AWS Amplify Hosting / pnpm 10.34.5
+- Node.js標準テストランナー（追加のテストライブラリなし）
+
+## 開発
+
+Node.js 22.18以上（22 LTSを推奨）とpnpmを使用します。
+
+```sh
+corepack enable
+corepack prepare pnpm@10.34.5 --activate
+pnpm install --frozen-lockfile
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`http://localhost:3000`を開きます。依存関係は`pnpm-lock.yaml`で管理します。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 検証・ビルド
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm start
+```
 
-## Learn More
+`pnpm build`は`out/`にHTML・CSS・JavaScriptを生成します。`pnpm start`は`out/`のファイルを配信する検証用の静的HTTPサーバーです。アプリの実行にNode.jsサーバーは不要で、任意の静的ホストで配信できます。ローカル配信ポートは`PORT=3001 pnpm start`で変更できます。
 
-To learn more about Next.js, take a look at the following resources:
+テストはURL制限、保存・容量エラー、読み込み失敗時の元データ保護、JSON／HTMLインポート、データ移行、重複排除、検索、アクセス記録、カテゴリ移動、削除取り消しを検証します。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 保存方式と互換性
 
-## Deploy on Vercel
+全データを同一オリジンのlocalStorageの`linkboard:data`に保存します。読み書きは`src/lib/storage/`に集約しています。初期データを読み込む前や、読み込んだだけでは保存しません。保存に成功してから画面の変更を確定します。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+データの現在のバージョンは2です。バージョン1の保存データ・JSONバックアップを読み込む際、既存のID・URL・カテゴリ・日時・設定を保持したまま、新しい表示設定とアクセス情報の初期値を補います。次の保存成功時にバージョン2で保存します。ファビコンの設定は既存の`showFavicons`を引き継ぎ、同じ意味の設定を増やしません。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+未対応のバージョン、不正なURL、壊れた参照先などのあるデータは読み込みを拒否します。元の保存値は自動で上書きせず、復元または確認済みの初期化まで通常の編集を停止します。「設定 → データ管理 → 元データを保存」で元の内容を退避できます。
+
+localStorageはブラウザ・プロファイル・ドメイン単位です。**デバイス間で自動同期されません**。ブラウザデータの削除、プライベートモード終了、ドメイン変更などで登録情報が失われたり、参照できなくなったりする可能性があります。容量上限はブラウザに依存します。
+
+## バックアップ・復元
+
+「設定 → データ管理 → JSONをエクスポート」でサイト・カテゴリ・設定・アクセス情報・独自画像を保存できます。定期的にバックアップを取得してください。JSONは暗号化していないため、個人情報やURLのクエリ、メモ、アクセス情報を含むファイルとして管理してください。
+
+復元時は同じ画面でファイルを選択します。
+
+- **追加**：既存サイトと設定を維持し、同名カテゴリを統合します。
+- **上書き**：確認ダイアログ後に、サイト・カテゴリ・設定をファイルの内容へ置き換えます。
+
+同じ正規化URLはスキップします。HTTPとHTTPS、クエリやハッシュの違いは別のURLとして扱います。インポートは全件を検証し、保存に成功した場合だけ反映します。入力は10MB以内、サイトは最大20,000件、カテゴリは最大2,000件です。実際に保存できる件数はlocalStorageの容量によって少なくなります。
+
+Chrome・Edge・Firefox等から書き出したNetscape Bookmark HTMLにも対応します。フォルダ階層は「親 / 子」のカテゴリ名に変換します。HTTP・HTTPS以外のリンクを含むファイルは、既存データを維持したまま取り込み全体を拒否します。インポートしたHTMLは文字列のトークンとして解析し、画面DOMへ挿入したりスクリプト・画像を実行したりしません。
+
+## アイコンとプライバシー
+
+「設定 → サイトの動作」で「サイトのファビコンを自動取得する」と「Googleのファビコン取得サービスを利用する」を設定できます。新規利用時は直接取得が有効、Googleは無効です。既存ユーザーの保存済みの有効／無効は維持するので、無効の場合は設定から有効にしてください。サイトの再登録は不要です。旧データ・JSONにGoogleの設定がなければ無効を補います。
+
+表示の優先順位は、カスタム画像 → 登録先オリジンの`/favicon.ico` → Google（有効時のみ）→ 頭文字です。外部画像を取得しない設定でもカスタム画像は表示します。取得中は頭文字を表示し、表示領域を固定します。画像の失敗をページ内のメモリで記憶し、ブラウザ標準の画像キャッシュ・遅延読み込みと併用します。画像本体をlocalStorageに保存しません。失敗を記憶した候補を再試行する場合はページを再読み込みしてください。
+
+直接取得では登録先に、Google利用時はGoogleにIPアドレス等が伝わります。`referrerPolicy="no-referrer"`を指定し、GoogleのURLにはホスト名だけを含めます。パス・クエリ・フラグメント・認証情報・ポートは送りません。ブラウザの通信・Cookieポリシーは別途適用されます。外部取得を無効にすると、Googleの設定が有効でも外部画像を取得しません。
+
+GoogleにはIPリテラル（IPv4／IPv6）、localhost、単一ラベルのホスト名、`.local`・`.internal`・`.lan`などの内部向けの名前を送りません。ただし公開形式の独自ドメインが社内DNSで内部IPに解決されるかどうかは、完全静的サイトから判定できません。社内専用の独自ドメインを登録する場合はGoogle利用を無効にしてください。DNS解決用APIなども追加していません。
+
+HTTPS配信時はHTTPの画像URLをHTTPSに置き換え、Mixed Contentを避けます。元サイトがHTTPSに対応しない場合は次の候補へ進みます。Googleは非公式のエンドポイントで、汎用画像を返す場合や取得できない場合があります。返された画像が汎用アイコンかは判別せず、画像として読み込めれば表示します。両方の取得に失敗しても頭文字表示で通常利用できます。外部HTML・OGPの取得、プロキシ、サーバー側の画像最適化は使用しません。
+
+カスタム画像はPNG・JPEG・WebP、2MB以内、最大1600万画素を受け付け、ブラウザ内で64×64pxのPNGに変換します。保存するデータURLは1件32,768文字までです。サーバーへアップロードしません。インポートする画像もPNG／WebPの小さなデータURLに制限し、SVGや外部画像URLを拒否します。
+
+## キーボード操作
+
+| キー | 操作 |
+| --- | --- |
+| `/` | 検索にフォーカス |
+| Ctrl / Command + K | 検索にフォーカス |
+| Ctrl / Command + Shift + K | サイト追加（Firefox以外） |
+| Alt + Shift + N | サイト追加（Firefox。開発者ツールとの競合回避） |
+| 検索欄で上下キー | 検索結果の選択 |
+| 検索欄でEnter | 選択中のサイト、未選択時は最初のサイトを開く |
+| Esc | ダイアログ・メニューを閉じる／検索を解除 |
+| 並び替えハンドルでSpace・矢印・Space | 選択・移動・確定 |
+
+テキスト入力中は検索／追加のグローバルショートカットを実行しません。登録フォームはURL欄から入力でき、Enterで保存できます。日本語入力の変換確定とショートカットを混同しないようにしています。ブラウザ拡張やOS固有のショートカットが優先される環境では画面のボタンを使用してください。
+
+## 主な構成
+
+```text
+src/
+  app/                      ページ・レイアウト・共通スタイル
+  components/
+    bookmarks/              サイトカード・アイコン・登録フォーム
+    categories/             カテゴリ管理・インライン編集
+    layout/                 サイドバー
+    settings/               外観・ホーム・動作・データ管理
+    ui/                     ダイアログ・操作メニュー・DnD
+    link-board.tsx          画面と各機能の接続
+  hooks/                    ブラウザ保存とモバイル判定
+  lib/
+    storage/                localStorageの読み書き
+    validation/             Zodスキーマ・データ移行
+    utils/                  インポート・検索・アクセス・画像処理
+  types/                    型定義の公開
+scripts/                    静的プレビュー・テスト実行
+tests/                     データ処理のテスト
+amplify.yml                 pnpmビルドとout/配信
+```
+
+## 制約
+
+- サーバーへのデータ保存・アカウント・同期・アクセス解析はありません。
+- 「最近使ったサイト」「よく使うサイト」はLinkBoard上での通常クリック・中クリック・キーボード操作を記録します。ブラウザのコンテキストメニューから別タブで開いた操作などは記録できません。
+- 履歴を消去してもアクセス回数は維持し、回数をリセットしても最終アクセス日時は維持します。両方を消す場合はそれぞれ実行してください。
+- サイト削除の取り消しは10秒間です。初期化・上書き・ページ再読み込みをまたいで復元するものではありません。
+- 最近／よく使うサイトは自動順のため、手動で並び替えません。カテゴリ一覧またはピン留めの一覧で並び替えてください。
+- モダンブラウザの`crypto.randomUUID()`、`<dialog>`、Canvas等が必要です。HTTPSまたはlocalhostで利用してください。
+- 複数タブの変更はstorageイベントで取り込みます。複数タブで完全に同時に更新した場合は、最後の保存が優先されます。
