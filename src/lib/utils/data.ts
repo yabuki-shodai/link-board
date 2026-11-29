@@ -49,8 +49,15 @@ function decodeEntities(text: string): string {
     return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : "�";
   });
 }
-// トークンとして読むだけで、HTMLをDOMに挿入せず、画像やスクリプトも読み込まない。
+export type ImportReport = { data: AppData; skippedUnsupported: number; shortenedTitles: number };
+
 export function parseBookmarkHtml(source: string): AppData {
+  return parseBookmarkHtmlWithReport(source).data;
+}
+// トークンとして読むだけで、HTMLをDOMに挿入せず、画像やスクリプトも読み込まない。
+function parseBookmarkHtmlWithReport(source: string): ImportReport {
+  let skippedUnsupported = 0;
+  let shortenedTitles = 0;
   if (!/NETSCAPE-Bookmark-file-1/i.test(source) || !/<DL\b/i.test(source)) throw new Error("Chromeなどから書き出したブックマークHTMLを選択してください。");
   const categories: Category[] = [];
   const bookmarks: Bookmark[] = [];
@@ -69,8 +76,7 @@ export function parseBookmarkHtml(source: string): AppData {
     else if (/^<DL\b/i.test(token)) {
       let categoryId = stack.at(-1) ?? null;
       if (pendingFolder) {
-        const parent = categories.find((c) => c.id === categoryId)?.name;
-        const name = parent ? `${parent} / ${pendingFolder}` : pendingFolder;
+        const name = pendingFolder;
         let category = categories.find((c) => c.name.toLocaleLowerCase() === name.toLocaleLowerCase());
         if (!category) { category = { id: crypto.randomUUID(), name, order: categories.length }; categories.push(category); }
         categoryId = category.id;
@@ -79,23 +85,32 @@ export function parseBookmarkHtml(source: string): AppData {
     } else if (/^<\/DL\s*>/i.test(token)) stack.pop();
     else if (/^<A\b/i.test(token)) {
       const attribute = token.match(/\sHREF\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      if (!attribute) throw new Error("URLのないブックマークが含まれています。");
-      href = decodeEntities(attribute[1] ?? attribute[2] ?? attribute[3]);
+      href = attribute ? decodeEntities(attribute[1] ?? attribute[2] ?? attribute[3]) : "";
       collecting = "link"; title = "";
     } else if (/^<\/A\s*>/i.test(token) && collecting === "link") {
       const parsedUrl = urlSchema.safeParse(href);
-      if (!parsedUrl.success) throw new Error("HTTP・HTTPS以外、または不正なURLが含まれています。元のHTMLを修正して再度お試しください。");
-      bookmarks.push({ id: crypto.randomUUID(), title: title.trim() || new URL(parsedUrl.data).hostname, url: parsedUrl.data, categoryId: stack.at(-1) ?? null, memo: "", customIcon: null, lastAccessedAt: null, accessCount: 0, isPinned: false, order: bookmarks.length, createdAt: now, updatedAt: now });
+      collecting = null;
+      if (!parsedUrl.success) { skippedUnsupported++; continue; }
+      const originalTitle = title.trim() || new URL(parsedUrl.data).hostname;
+      const shortened = originalTitle.length > 200;
+      const bookmarkTitle = shortened ? originalTitle.slice(0, 200).replace(/[\uD800-\uDBFF]$/, "") : originalTitle;
+      const memo = shortened ? `元のサイト名：${originalTitle}` : "";
+      if (memo.length > 2000) throw new Error("サイト名が長すぎて元の名前をメモに保存できません。ブラウザで名前を短くしてから再度エクスポートしてください。");
+      if (shortened) shortenedTitles++;
+      bookmarks.push({ id: crypto.randomUUID(), title: bookmarkTitle, url: parsedUrl.data, categoryId: stack.at(-1) ?? null, memo, customIcon: null, lastAccessedAt: null, accessCount: 0, isPinned: false, order: bookmarks.length, createdAt: now, updatedAt: now });
       collecting = null;
     }
   }
   if (collecting || stack.length || bookmarks.length === 0) throw new Error("HTMLが不完全、または取り込めるブックマークがありません。");
-  return appDataSchema.parse({ ...emptyData(), bookmarks, categories });
+  return { data: appDataSchema.parse({ ...emptyData(), bookmarks, categories }), skippedUnsupported, shortenedTitles };
 }
 export function parseImport(source: string, format: "json" | "html"): AppData {
+  return parseImportWithReport(source, format).data;
+}
+export function parseImportWithReport(source: string, format: "json" | "html"): ImportReport {
   if (new TextEncoder().encode(source).length > MAX_FILE_SIZE) throw new Error("ファイルは10MB以内にしてください。");
   try {
-    return format === "json" ? appDataSchema.parse(JSON.parse(source)) : parseBookmarkHtml(source);
+    return format === "json" ? { data: appDataSchema.parse(JSON.parse(source)), skippedUnsupported: 0, shortenedTitles: 0 } : parseBookmarkHtmlWithReport(source);
   } catch (error) {
     if (error instanceof SyntaxError) throw new Error("JSONの形式が正しくありません。");
     if (error instanceof Error && error.name !== "ZodError") throw error;

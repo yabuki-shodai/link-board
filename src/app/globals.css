@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafbfd;
+  --background: #ebf6ff;
   --surface: #ffffff;
-  --surface-hover: #f3f5f8;
+  --surface-hover: #f2f8fd;
   --foreground: #253043;
   --muted: #626e7e;
-  --border: #e3e7ed;
-  --accent: #3569b8;
-  --accent-hover: #28579f;
-  --accent-soft: #eaf1fc;
+  --border: #d7e5ef;
+  --accent: #386b96;
+  --accent-hover: #2d587e;
+  --accent-soft: #ebf6ff;
   --danger: #bd3542;
   --danger-soft: #fff3f3;
   --shadow: 0 6px 24px #1b2b4514;
@@ -183,12 +183,42 @@ h1 { font-size: 1.375rem; font-weight: 650; letter-spacing: -.04em; overflow-wra
 .file-picker { position: relative; overflow: hidden; }
 .file-picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .file-picker:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+.import-modal { border-radius: 16px; }
+.import-modal .modal-heading { border-bottom: 0; padding: 23px 28px 8px; }
+.import-modal .modal-heading h2 { font-size: .9375rem; }
+.import-wizard { display: flex; flex-direction: column; gap: 24px; padding: 16px 28px 28px; }
+.import-progress { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .75rem; }
+.import-dots { display: flex; align-items: center; gap: 6px; }
+.import-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.import-dots .active { background: var(--accent); }
+.import-slide { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-height: 310px; }
+.import-slide h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.6; }
+.import-slide > p { line-height: 1.9; }
+.import-browsers { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--surface-hover); }
+.import-browsers .button { border-color: transparent; background: transparent; color: var(--muted); border-radius: 7px; font-weight: 400; }
+.import-browsers [aria-pressed="true"] { background: var(--surface); color: var(--foreground); border-color: var(--border); }
+.import-instructions { display: flex; flex-direction: column; gap: 18px; padding-left: 22px; margin: 2px 0; list-style: decimal; font-size: .875rem; line-height: 1.9; }
+.import-instructions li { padding-left: 6px; }
+.import-instructions li::marker { color: var(--muted); }
+.import-skip { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-align: left; }
+.import-result { display: flex; align-items: flex-start; gap: 10px; font-size: .875rem; }
+.import-result svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+.import-modal .button { border-radius: 8px; }
+.import-modal .import-navigation { justify-content: space-between; padding: 4px 28px 24px; border-top: 0; background: var(--surface); }
+.import-navigation > .button:only-child { margin-left: auto; }
+.import-navigation > .button:not(.primary) { background: transparent; border-color: transparent; color: var(--muted); font-weight: 400; }
+.import-navigation > .button:not(.primary):hover { background: var(--surface-hover); }
+@media (max-width: 480px) {
+  .import-modal .modal-heading { padding: 18px 20px 8px; }
+  .import-wizard { padding: 12px 20px 24px; }
+  .import-modal .import-navigation { padding: 4px 20px 20px; }
+}
 .import-modes { display: flex; flex-wrap: wrap; gap: 10px 18px; border: 0; padding: 5px 0 0; font-size: .875rem; }
 .import-modes legend { font-size: .75rem; color: var(--muted); margin-bottom: 5px; }
 .import-modes label { display: flex; align-items: center; gap: 7px; }
-.import-preview { width: 100%; background: var(--accent-soft); border-radius: 5px; padding: 14px; font-size: .8125rem; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; overflow-wrap: anywhere; }
+.import-preview { width: 100%; border-bottom: 1px solid var(--border); padding: 4px 0 20px; font-size: .8125rem; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; overflow-wrap: anywhere; }
 .import-preview strong { max-width: 100%; }
-.import-preview .button { margin-top: 7px; }
+.import-preview p { color: var(--muted); line-height: 1.9; }
 .privacy-note { display: flex; align-items: flex-start; gap: 10px; padding: 18px 0; color: var(--muted); }
 .privacy-note svg { flex-shrink: 0; margin-top: 2px; }
 .privacy-note p { font-size: .75rem; line-height: 1.8; }
